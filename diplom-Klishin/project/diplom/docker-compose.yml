@@ -1,0 +1,31 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: serveros-api
+    restart: unless-stopped
+    ports:
+      - "8001:8000"
+    privileged: true
+    pid: "host"
+    environment:
+      - JWT_SECRET=замени-на-длинный-случайный-ключ
+      - JWT_EXPIRE=480
+      # логин и пароль можно поменять для безопасности
+      - ADMIN_LOGIN=admin
+      - ADMIN_PASSWORD=admin123
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: serveros-web
+    restart: unless-stopped
+    init: true
+    stop_signal: SIGQUIT
+    stop_grace_period: 10s
+    security_opt:
+      - apparmor:unconfined
+    ports:
+      - "8080:80"

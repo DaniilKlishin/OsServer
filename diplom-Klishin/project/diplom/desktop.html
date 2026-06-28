@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<title>Server Desktop</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@400;600;700&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --bg: #0f0f13;
+  --surface: #16161d;
+  --surface2: #1e1e28;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.13);
+  --accent: #5e6ef7;
+  --accent2: #a78bfa;
+  --green: #34d399;
+  --red: #f87171;
+  --amber: #fbbf24;
+  --text: #e2e8f0;
+  --muted: #64748b;
+  --font-ui: 'Syne', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --panel-w: 192px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Wallpaper grid */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(94,110,247,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(94,110,247,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 600px 400px at 15% 80%, rgba(94,110,247,0.12) 0%, transparent 70%),
+    radial-gradient(ellipse 400px 300px at 85% 20%, rgba(167,139,250,0.09) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── LOGIN SCREEN ────────────────────────────────── */
+#login-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#login-screen.hidden { display: none; }
+
+#login-box {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 20px;
+  padding: 40px 36px;
+  width: 360px;
+  box-shadow: 0 40px 100px rgba(0,0,0,0.8);
+  animation: wopen 0.25s cubic-bezier(.34,1.56,.64,1);
+}
+
+.login-logo {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+.login-subtitle {
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  margin-bottom: 28px;
+}
+
+.login-field {
+  margin-bottom: 14px;
+}
+.login-field label {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.login-field input {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  padding: 10px 13px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.login-field input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(94,110,247,0.15);
+}
+.login-field input.error { border-color: var(--red); }
+
+#login-error {
+  background: rgba(248,113,113,0.1);
+  border: 1px solid rgba(248,113,113,0.25);
+  border-radius: 8px;
+  color: var(--red);
+  font-size: 12px;
+  padding: 8px 12px;
+  margin-bottom: 16px;
+  display: none;
+}
+#login-error.visible { display: block; }
+
+#login-btn {
+  width: 100%;
+  margin-top: 8px;
+  padding: 11px 0;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 9px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.1s;
+}
+#login-btn:hover { opacity: 0.88; }
+#login-btn:active { transform: scale(0.98); }
+#login-btn:disabled { opacity: 0.45; cursor: default; }
+
+/* ── LOGOUT BUTTON ───────────────────────────────── */
+.logout-btn {
+  background: none;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+  letter-spacing: 0.04em;
+}
+.logout-btn:hover { border-color: var(--red); color: var(--red); }
+
+/* ── TOP BAR ─────────────────────────────────────── */
+#topbar {
+  position: relative;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  height: 36px;
+  background: rgba(15,15,19,0.92);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.topbar-left { display: flex; align-items: center; gap: 16px; }
+.topbar-right { display: flex; align-items: center; gap: 16px; }
+
+.status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 6px var(--green);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+.topbar-logo {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: var(--text);
+  text-transform: uppercase;
+}
+
+#clock {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text);
+}
+
+/* ── MAIN AREA ───────────────────────────────────── */
+#main-area {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+}
+
+/* ── SERVER PANEL ────────────────────────────────── */
+#server-panel {
+  width: var(--panel-w);
+  flex-shrink: 0;
+  background: rgba(16,16,22,0.95);
+  backdrop-filter: blur(20px);
+  border-right: 1px solid var(--border2);
+  display: flex;
+  flex-direction: column;
+  z-index: 150;
+  position: relative;
+}
+
+.panel-header {
+  padding: 14px 14px 10px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+#server-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border2) transparent;
+}
+
+.srv-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  border-radius: 8px;
+  margin: 2px 6px;
+  transition: background 0.15s;
+  position: relative;
+}
+.srv-item:hover { background: rgba(255,255,255,0.05); }
+.srv-item.active { background: rgba(94,110,247,0.15); }
+.srv-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 6px; bottom: 6px;
+  width: 2px;
+  background: var(--accent);
+  border-radius: 0 2px 2px 0;
+  margin-left: -6px;
+}
+
+.srv-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex-shrink: 0;
+  transition: background 0.3s, box-shadow 0.3s;
+}
+
+.srv-info {
+  flex: 1;
+  min-width: 0;
+}
+.srv-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.srv-item.active .srv-name { color: #a5b4fc; }
+.srv-addr {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.srv-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  flex-shrink: 0;
+}
+.srv-item:hover .srv-actions { opacity: 1; }
+
+.srv-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 11px;
+  padding: 3px 4px;
+  border-radius: 4px;
+  line-height: 1;
+  transition: background 0.12s, color 0.12s;
+}
+.srv-btn:hover { background: rgba(255,255,255,0.1); color: var(--text); }
+.srv-btn.del:hover { background: rgba(248,113,113,0.15); color: var(--red); }
+
+.panel-footer {
+  padding: 8px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.add-srv-btn {
+  width: 100%;
+  background: rgba(94,110,247,0.12);
+  border: 1px solid rgba(94,110,247,0.25);
+  border-radius: 8px;
+  color: #a5b4fc;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 7px 0;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  letter-spacing: 0.03em;
+}
+.add-srv-btn:hover {
+  background: rgba(94,110,247,0.22);
+  border-color: rgba(94,110,247,0.45);
+}
+
+/* ── WORKSPACE ───────────────────────────────────── */
+#workspace {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ── DESKTOP AREA ────────────────────────────────── */
+#desktop {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  padding: 28px 32px;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 12px;
+  overflow: hidden;
+}
+
+/* ── ICON ────────────────────────────────────────── */
+.icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 82px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: background 0.15s;
+  position: relative;
+}
+.icon:hover { background: rgba(255,255,255,0.06); }
+.icon:active { background: rgba(255,255,255,0.1); transform: scale(0.96); }
+
+.icon-img {
+  width: 52px; height: 52px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  position: relative;
+  transition: transform 0.18s cubic-bezier(.34,1.56,.64,1);
+}
+.icon:hover .icon-img { transform: translateY(-3px) scale(1.06); }
+
+.icon-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text);
+  text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+  line-height: 1.3;
+}
+
+.ic-terminal  { background: linear-gradient(135deg, #1a1a2e, #16213e); border: 1px solid rgba(94,110,247,0.35); }
+.ic-files     { background: linear-gradient(135deg, #1a2e1e, #162116); border: 1px solid rgba(52,211,153,0.3); }
+.ic-monitor   { background: linear-gradient(135deg, #2e1a2e, #211628); border: 1px solid rgba(167,139,250,0.3); }
+.ic-network   { background: linear-gradient(135deg, #2e2a1a, #211e10); border: 1px solid rgba(251,191,36,0.3); }
+.ic-logs      { background: linear-gradient(135deg, #2e1a1a, #211010); border: 1px solid rgba(248,113,113,0.3); }
+.ic-docker    { background: linear-gradient(135deg, #1a2030, #101828); border: 1px solid rgba(56,189,248,0.3); }
+.ic-cron      { background: linear-gradient(135deg, #201a2e, #160f21); border: 1px solid rgba(167,139,250,0.25); }
+.ic-users     { background: linear-gradient(135deg, #2e1a22, #21101a); border: 1px solid rgba(248,113,113,0.25); }
+.ic-disk      { background: linear-gradient(135deg, #1e2a1a, #121e0f); border: 1px solid rgba(52,211,153,0.25); }
+.ic-settings  { background: linear-gradient(135deg, #1e1e1e, #141414); border: 1px solid rgba(255,255,255,0.12); }
+
+/* ── TASKBAR ─────────────────────────────────────── */
+#taskbar {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 12px;
+  flex-shrink: 0;
+}
+
+#dock {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  background: rgba(22,22,29,0.75);
+  backdrop-filter: blur(24px);
+  border: 1px solid var(--border2);
+  border-radius: 20px;
+  padding: 8px 14px;
+}
+
+.dock-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(.34,1.56,.64,1);
+  position: relative;
+}
+.dock-item:hover { transform: translateY(-8px) scale(1.18); }
+
+.dock-icon {
+  width: 44px; height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+}
+
+.dock-dot {
+  width: 4px; height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+}
+.dock-item.active .dock-dot { opacity: 1; }
+
+.dock-sep {
+  width: 1px;
+  height: 30px;
+  background: var(--border2);
+  margin: 0 4px;
+  align-self: center;
+}
+
+/* ── WINDOW ──────────────────────────────────────── */
+.window {
+  position: fixed;
+  z-index: 100;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 32px 80px rgba(0,0,0,0.7), 0 0 0 0.5px rgba(255,255,255,0.05);
+  display: flex;
+  flex-direction: column;
+  min-width: 480px;
+  min-height: 300px;
+  animation: wopen 0.22s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes wopen {
+  from { transform: scale(0.88); opacity: 0; }
+  to   { transform: scale(1);    opacity: 1; }
+}
+
+.win-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  height: 40px;
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+  cursor: move;
+  flex-shrink: 0;
+}
+
+.win-controls { display: flex; gap: 6px; }
+.win-btn {
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: none;
+  transition: opacity 0.15s;
+}
+.win-btn:hover { opacity: 0.75; }
+.btn-close  { background: #ff5f57; }
+.btn-min    { background: #febc2e; }
+.btn-max    { background: #28c840; }
+
+.win-title {
+  flex: 1;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.05em;
+}
+
+.win-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── TERMINAL ────────────────────────────────────── */
+.terminal-out {
+  flex: 1;
+  padding: 12px 14px;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: #0a0a0e;
+}
+.t-cmd  { color: #5e6ef7; }
+.t-out  { color: #c8d3e0; }
+.t-err  { color: #f87171; }
+.t-info { color: #475569; }
+
+.terminal-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: #0d0d12;
+  border-top: 1px solid var(--border);
+}
+.t-prompt { color: var(--accent); font-family: var(--font-mono); font-size: 12.5px; }
+.terminal-input-row input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  caret-color: var(--accent);
+}
+.terminal-input-row button {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 12px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.terminal-input-row button:hover { opacity: 0.8; }
+.terminal-input-row button:disabled { opacity: 0.4; cursor: default; }
+
+/* ── MONITOR ─────────────────────────────────────── */
+.monitor-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 14px;
+}
+.stat-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.stat-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.stat-value {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--text);
+}
+.stat-bar {
+  height: 4px;
+  background: var(--border2);
+  border-radius: 2px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+.stat-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.6s ease;
+}
+
+/* ── RESIZE HANDLE ───────────────────────────────── */
+.win-resize {
+  position: absolute;
+  right: 0; bottom: 0;
+  width: 16px; height: 16px;
+  cursor: se-resize;
+}
+
+/* ── NOTIFICATION ────────────────────────────────── */
+#notif {
+  position: fixed;
+  top: 48px; right: 16px;
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.notif-toast {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: var(--text);
+  min-width: 200px;
+  animation: slideIn 0.2s ease;
+  pointer-events: auto;
+}
+@keyframes slideIn { from{transform:translateX(40px);opacity:0} to{transform:none;opacity:1} }
+
+/* ── MODAL OVERLAY ───────────────────────────────── */
+#modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  background: rgba(0,0,0,0.6);
+  backdrop-filter: blur(6px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+#srv-modal {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 16px;
+  padding: 24px;
+  width: 340px;
+  box-shadow: 0 40px 100px rgba(0,0,0,0.8);
+  animation: wopen 0.2s cubic-bezier(.34,1.56,.64,1);
+}
+
+.modal-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 20px;
+  letter-spacing: 0.03em;
+}
+
+.modal-field {
+  margin-bottom: 14px;
+}
+.modal-field label {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.modal-field input {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.modal-field input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(94,110,247,0.15);
+}
+.modal-field input.error {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px rgba(248,113,113,0.15);
+}
+
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+.modal-btn {
+  flex: 1;
+  padding: 9px 0;
+  border-radius: 8px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  transition: opacity 0.15s, background 0.15s;
+  letter-spacing: 0.04em;
+}
+.modal-btn:hover { opacity: 0.85; }
+.modal-btn.cancel {
+  background: var(--surface2);
+  color: var(--muted);
+  border: 1px solid var(--border2);
+}
+.modal-btn.save {
+  background: var(--accent);
+  color: #fff;
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="login-screen">
+  <div id="login-box">
+    <div class="login-logo">⬡ ServerOS</div>
+    <div class="login-subtitle">Центр обработки данных — вход</div>
+    <div id="login-error"></div>
+    <div class="login-field">
+      <label>Логин</label>
+      <input id="l-user" type="text" placeholder="admin" autocomplete="username" />
+    </div>
+    <div class="login-field">
+      <label>Пароль</label>
+      <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password" />
+    </div>
+    <button id="login-btn" onclick="doLogin()">Войти</button>
+  </div>
+</div>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="topbar-left">
+    <span class="topbar-logo">⬡ ServerOS</span>
+    <span id="srv-topbar-name" style="color:var(--green);font-family:var(--font-mono);font-size:11px">—</span>
+  </div>
+  <div class="topbar-right">
+    <span id="topbar-user" style="font-family:var(--font-mono);font-size:11px;color:var(--muted)"></span>
+    <span class="status-dot"></span>
+    <span id="clock"></span>
+    <button class="logout-btn" onclick="doLogout()">Выйти</button>
+  </div>
+</div>
+
+<!-- MAIN AREA -->
+<div id="main-area">
+
+  <!-- LEFT: SERVER PANEL -->
+  <div id="server-panel">
+    <div class="panel-header">Серверы</div>
+    <div id="server-list"></div>
+    <div class="panel-footer">
+      <button class="add-srv-btn" onclick="openServerModal()">＋ Добавить сервер</button>
+    </div>
+  </div>
+
+  <!-- RIGHT: WORKSPACE -->
+  <div id="workspace">
+
+    <!-- DESKTOP ICONS -->
+    <div id="desktop">
+      <div class="icon" onclick="openTerminal()">
+        <div class="icon-img ic-terminal">💻</div>
+        <div class="icon-label">Терминал</div>
+      </div>
+      <div class="icon" onclick="sendCmd('ls -la')">
+        <div class="icon-img ic-files">📁</div>
+        <div class="icon-label">Файлы</div>
+      </div>
+      <div class="icon" onclick="openMonitor()">
+        <div class="icon-img ic-monitor">📊</div>
+        <div class="icon-label">Монитор</div>
+      </div>
+      <div class="icon" onclick="sendCmd('ip a && echo && ss -tlnp')">
+        <div class="icon-img ic-network">🌐</div>
+        <div class="icon-label">Сеть</div>
+      </div>
+      <div class="icon" onclick="sendCmd('journalctl -n 40 --no-pager')">
+        <div class="icon-img ic-logs">📋</div>
+        <div class="icon-label">Логи</div>
+      </div>
+      <div class="icon" onclick="sendCmd('docker ps -a 2>/dev/null || echo Docker не установлен')">
+        <div class="icon-img ic-docker">🐳</div>
+        <div class="icon-label">Docker</div>
+      </div>
+      <div class="icon" onclick="sendCmd('crontab -l 2>/dev/null || echo Нет задач cron')">
+        <div class="icon-img ic-cron">⏰</div>
+        <div class="icon-label">Планировщик</div>
+      </div>
+      <div class="icon" onclick="sendCmd('cat /etc/passwd | grep -v nologin | grep -v false')">
+        <div class="icon-img ic-users">👥</div>
+        <div class="icon-label">Пользователи</div>
+      </div>
+      <div class="icon" onclick="sendCmd('df -h && echo && lsblk')">
+        <div class="icon-img ic-disk">💾</div>
+        <div class="icon-label">Диски</div>
+      </div>
+      <div class="icon" onclick="sendCmd('systemctl list-units --type=service --state=running')">
+        <div class="icon-img ic-settings">⚙️</div>
+        <div class="icon-label">Сервисы</div>
+      </div>
+    </div>
+
+    <!-- TASKBAR DOCK -->
+    <div id="taskbar">
+      <div id="dock">
+        <div class="dock-item active" onclick="openTerminal()" title="Терминал">
+          <div class="dock-icon ic-terminal" style="background:linear-gradient(135deg,#1a1a2e,#16213e);border:1px solid rgba(94,110,247,.35)">💻</div>
+          <div class="dock-dot"></div>
+        </div>
+        <div class="dock-item" onclick="sendCmd('top -bn1 | head -20')" title="Процессы">
+          <div class="dock-icon" style="background:linear-gradient(135deg,#1a2e1e,#162116);border:1px solid rgba(52,211,153,.3)">📈</div>
+          <div class="dock-dot"></div>
+        </div>
+        <div class="dock-item" onclick="sendCmd('free -h && echo && uptime')" title="Память">
+          <div class="dock-icon" style="background:linear-gradient(135deg,#2e2a1a,#211e10);border:1px solid rgba(251,191,36,.3)">🧠</div>
+          <div class="dock-dot"></div>
+        </div>
+        <div class="dock-sep"></div>
+        <div class="dock-item" onclick="clearTerminal()" title="Очистить терминал">
+          <div class="dock-icon" style="background:linear-gradient(135deg,#2e1a1a,#211010);border:1px solid rgba(248,113,113,.3)">🗑</div>
+          <div class="dock-dot"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /workspace -->
+</div><!-- /main-area -->
+
+<!-- NOTIFICATION CONTAINER -->
+<div id="notif"></div>
+
+<!-- SERVER MODAL -->
+<div id="modal-overlay" onclick="overlayClick(event)">
+  <div id="srv-modal">
+    <div class="modal-title" id="modal-title">Добавить сервер</div>
+    <div class="modal-field">
+      <label>Название</label>
+      <input id="srv-name-input" type="text" placeholder="Production" autocomplete="off" />
+    </div>
+    <div class="modal-field">
+      <label>Хост / IP</label>
+      <input id="srv-host-input" type="text" placeholder="192.168.1.10" autocomplete="off" />
+    </div>
+    <div class="modal-field">
+      <label>Порт API</label>
+      <input id="srv-port-input" type="number" placeholder="8001" min="1" max="65535" />
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn cancel" onclick="closeServerModal()">Отмена</button>
+      <button class="modal-btn save" onclick="saveServerModal()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+//  AUTH — JWT
+// ══════════════════════════════════════════════
+const TOKEN_KEY = 'serveros_jwt';
+
+function getToken()          { return localStorage.getItem(TOKEN_KEY); }
+function setToken(t)         { localStorage.setItem(TOKEN_KEY, t); }
+function clearToken()        { localStorage.removeItem(TOKEN_KEY); }
+
+function showLogin() {
+  closeAllWindows();
+  document.getElementById('login-screen').classList.remove('hidden');
+  document.getElementById('l-pass').value = '';
+  setTimeout(() => document.getElementById('l-user').focus(), 80);
+}
+
+function showDesktop(username) {
+  document.getElementById('login-screen').classList.add('hidden');
+  if (username) document.getElementById('topbar-user').textContent = username;
+}
+
+async function doLogin() {
+  const user  = document.getElementById('l-user').value.trim();
+  const pass  = document.getElementById('l-pass').value;
+  const btn   = document.getElementById('login-btn');
+  const errEl = document.getElementById('login-error');
+
+  errEl.classList.remove('visible');
+  if (!user || !pass) {
+    errEl.textContent = 'Введите логин и пароль';
+    errEl.classList.add('visible');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Вход…';
+
+  try {
+    const r = await fetch('/auth/login', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({username: user, password: pass}),
+    });
+    if (!r.ok) {
+      const e = await r.json().catch(() => ({}));
+      errEl.textContent = e.detail || 'Неверный логин или пароль';
+      errEl.classList.add('visible');
+      return;
+    }
+    const {token, username} = await r.json();
+    setToken(token);
+    showDesktop(username || user);
+    notify(`🔑 Добро пожаловать, ${username || user}`);
+  } catch {
+    errEl.textContent = 'Сервер недоступен';
+    errEl.classList.add('visible');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Войти';
+  }
+}
+
+function doLogout() {
+  clearToken();
+  document.getElementById('topbar-user').textContent = '';
+  showLogin();
+  notify('👋 Вы вышли из системы');
+}
+
+// Авторизованный fetch — добавляет Bearer-токен и перехватывает 401
+async function authFetch(url, options = {}) {
+  const token = getToken();
+  const headers = {
+    ...(options.headers || {}),
+    ...(token ? {'Authorization': `Bearer ${token}`} : {}),
+  };
+  const resp = await fetch(url, {...options, headers});
+  if (resp.status === 401 || resp.status === 403) {
+    clearToken();
+    showLogin();
+    notify('⚠️ Сессия истекла, войдите снова');
+    throw new Error('unauthorized');
+  }
+  return resp;
+}
+
+// Enter в полях логина
+document.addEventListener('DOMContentLoaded', () => {
+  ['l-user','l-pass'].forEach(id => {
+    document.getElementById(id)?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') doLogin();
+    });
+  });
+
+  // Проверяем токен при загрузке
+  if (getToken()) {
+    showDesktop();
+  } else {
+    showLogin();
+  }
+});
+
+// ══════════════════════════════════════════════
+//  SERVERS
+// ══════════════════════════════════════════════
+const STORAGE_KEY = 'serveros_servers';
+const CURRENT_KEY = 'serveros_current';
+
+let servers = [];
+let currentServerId = null;
+let API = '';
+
+function apiUrl(srv) {
+  return `http://${srv.host}:${srv.port}/run`;
+}
+
+function genId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function loadServers() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    servers = raw ? JSON.parse(raw) : [];
+  } catch { servers = []; }
+
+  if (!servers.length) {
+    servers = [{
+      id: genId(),
+      name: 'localhost',
+      host: window.location.hostname || 'localhost',
+      port: 8001
+    }];
+    persistServers();
+  }
+
+  const saved = localStorage.getItem(CURRENT_KEY);
+  currentServerId = (saved && servers.find(s => s.id === saved))
+    ? saved : servers[0].id;
+}
+
+function persistServers() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(servers));
+  localStorage.setItem(CURRENT_KEY, currentServerId);
+}
+
+function getCurrentServer() {
+  return servers.find(s => s.id === currentServerId) || servers[0];
+}
+
+function updateAPI() {
+  API = apiUrl(getCurrentServer());
+}
+
+function updateTopbar() {
+  const srv = getCurrentServer();
+  document.getElementById('srv-topbar-name').textContent = srv.name;
+}
+
+// ── Select / Switch ──────────────────────────
+function selectServer(id) {
+  if (currentServerId === id) return;
+  currentServerId = id;
+  persistServers();
+  closeAllWindows();
+  updateAPI();
+  updateTopbar();
+  renderServerList();
+  notify(`🔌 Переключено: ${getCurrentServer().name}`);
+}
+
+function closeAllWindows() {
+  if (termWin) {
+    termWin.remove();
+    termWin = termOut = termInput = termBtn = null;
+  }
+  if (monWin) {
+    clearInterval(monWin._interval);
+    monWin.remove();
+    monWin = null;
+  }
+}
+
+// ── Render list ──────────────────────────────
+function renderServerList() {
+  const list = document.getElementById('server-list');
+  list.innerHTML = '';
+
+  servers.forEach(srv => {
+    const item = document.createElement('div');
+    item.className = 'srv-item' + (srv.id === currentServerId ? ' active' : '');
+
+    item.innerHTML = `
+      <div class="srv-dot" id="dot-${srv.id}" title="Проверка..."></div>
+      <div class="srv-info" onclick="selectServer('${srv.id}')">
+        <div class="srv-name">${escHtml(srv.name)}</div>
+        <div class="srv-addr">${escHtml(srv.host)}:${srv.port}</div>
+      </div>
+      <div class="srv-actions">
+        <button class="srv-btn" onclick="openServerModal('${srv.id}')" title="Изменить">✏</button>
+        <button class="srv-btn del" onclick="deleteServer('${srv.id}')" title="Удалить">✕</button>
+      </div>
+    `;
+    list.appendChild(item);
+    pingServer(srv);
+  });
+}
+
+// ── Ping ─────────────────────────────────────
+async function pingServer(srv) {
+  const dot = document.getElementById('dot-' + srv.id);
+  if (!dot) return;
+  dot.style.background = 'var(--muted)';
+  dot.style.boxShadow = 'none';
+  try {
+    const res = await fetch(`http://${srv.host}:${srv.port}/`, {
+      signal: AbortSignal.timeout(3000)
+    });
+    const ok = res.ok;
+    dot.style.background = ok ? 'var(--green)' : 'var(--red)';
+    dot.style.boxShadow  = ok ? '0 0 6px var(--green)' : '0 0 6px var(--red)';
+    dot.title = ok ? 'Онлайн' : 'Ошибка';
+  } catch {
+    dot.style.background = 'var(--red)';
+    dot.style.boxShadow  = '0 0 6px var(--red)';
+    dot.title = 'Недоступен';
+  }
+}
+
+function pingAll() {
+  servers.forEach(pingServer);
+}
+
+// ══════════════════════════════════════════════
+//  MODAL
+// ══════════════════════════════════════════════
+let editingId = null;
+
+function openServerModal(id) {
+  editingId = id || null;
+  const overlay = document.getElementById('modal-overlay');
+  document.getElementById('modal-title').textContent = id ? 'Изменить сервер' : 'Добавить сервер';
+
+  if (id) {
+    const s = servers.find(x => x.id === id);
+    if (!s) return;
+    document.getElementById('srv-name-input').value = s.name;
+    document.getElementById('srv-host-input').value = s.host;
+    document.getElementById('srv-port-input').value = s.port;
+  } else {
+    document.getElementById('srv-name-input').value = '';
+    document.getElementById('srv-host-input').value = '';
+    document.getElementById('srv-port-input').value = '8001';
+  }
+
+  ['srv-name-input','srv-host-input','srv-port-input'].forEach(id =>
+    document.getElementById(id).classList.remove('error')
+  );
+
+  overlay.style.display = 'flex';
+  setTimeout(() => document.getElementById('srv-name-input').focus(), 50);
+}
+
+function closeServerModal() {
+  document.getElementById('modal-overlay').style.display = 'none';
+  editingId = null;
+}
+
+function overlayClick(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeServerModal();
+}
+
+function saveServerModal() {
+  const nameEl = document.getElementById('srv-name-input');
+  const hostEl = document.getElementById('srv-host-input');
+  const portEl = document.getElementById('srv-port-input');
+
+  const name = nameEl.value.trim();
+  const host = hostEl.value.trim();
+  const port = parseInt(portEl.value) || 0;
+
+  let ok = true;
+  if (!name) { nameEl.classList.add('error'); ok = false; } else nameEl.classList.remove('error');
+  if (!host) { hostEl.classList.add('error'); ok = false; } else hostEl.classList.remove('error');
+  if (!port || port < 1 || port > 65535) { portEl.classList.add('error'); ok = false; } else portEl.classList.remove('error');
+  if (!ok) return;
+
+  if (editingId) {
+    const s = servers.find(x => x.id === editingId);
+    if (s) { s.name = name; s.host = host; s.port = port; }
+    if (editingId === currentServerId) { updateAPI(); updateTopbar(); }
+  } else {
+    const newSrv = { id: genId(), name, host, port };
+    servers.push(newSrv);
+  }
+
+  persistServers();
+  renderServerList();
+  closeServerModal();
+  notify(`✅ Сервер «${name}» сохранён`);
+}
+
+function deleteServer(id) {
+  if (servers.length === 1) {
+    notify('⚠️ Нельзя удалить последний сервер');
+    return;
+  }
+  const srv = servers.find(s => s.id === id);
+  if (!confirm(`Удалить сервер «${srv?.name}»?`)) return;
+
+  servers = servers.filter(s => s.id !== id);
+  if (currentServerId === id) {
+    currentServerId = servers[0].id;
+    closeAllWindows();
+    updateAPI();
+    updateTopbar();
+  }
+  persistServers();
+  renderServerList();
+  notify(`🗑 Сервер удалён`);
+}
+
+// Modal: Enter to save
+document.addEventListener('keydown', e => {
+  if (document.getElementById('modal-overlay').style.display === 'flex') {
+    if (e.key === 'Enter') saveServerModal();
+    if (e.key === 'Escape') closeServerModal();
+  }
+});
+
+// ══════════════════════════════════════════════
+//  CLOCK
+// ══════════════════════════════════════════════
+function updateClock() {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+// ══════════════════════════════════════════════
+//  TERMINAL
+// ══════════════════════════════════════════════
+let termWin = null, termOut = null, termInput = null, termBtn = null;
+const history = [];
+let hIdx = -1;
+
+function openTerminal() {
+  if (termWin) { termWin.style.display = 'flex'; termInput && termInput.focus(); return; }
+  termWin = createWindow('💻 Терминал', 520, 380, 210, 60);
+
+  const body = termWin.querySelector('.win-body');
+
+  termOut = document.createElement('div');
+  termOut.className = 'terminal-out';
+  const srv = getCurrentServer();
+  termOut.innerHTML = `<span class="t-info">ServerOS Terminal — ${escHtml(srv.name)} (${escHtml(srv.host)}:${srv.port})\n\n</span>`;
+
+  const row = document.createElement('div');
+  row.className = 'terminal-input-row';
+  row.innerHTML = '<span class="t-prompt">$&nbsp;</span>';
+
+  termInput = document.createElement('input');
+  termInput.type = 'text';
+  termInput.placeholder = 'введи команду...';
+  termInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') runCmd();
+    else if (e.key === 'ArrowUp')   { if (hIdx < history.length-1) termInput.value = history[++hIdx]; }
+    else if (e.key === 'ArrowDown') { hIdx > 0 ? termInput.value = history[--hIdx] : (termInput.value='', hIdx=-1); }
+  });
+
+  termBtn = document.createElement('button');
+  termBtn.textContent = 'Выполнить';
+  termBtn.onclick = runCmd;
+
+  row.appendChild(termInput);
+  row.appendChild(termBtn);
+  body.appendChild(termOut);
+  body.appendChild(row);
+
+  setTimeout(() => termInput.focus(), 50);
+}
+
+function append(text, cls) {
+  if (!termOut) openTerminal();
+  const span = document.createElement('span');
+  span.className = cls;
+  span.textContent = text;
+  termOut.appendChild(span);
+  termOut.scrollTop = termOut.scrollHeight;
+}
+
+function clearTerminal() {
+  if (termOut) termOut.innerHTML = '<span class="t-info">Очищено.\n</span>';
+}
+
+async function runCmd(cmd) {
+  const command = cmd || (termInput && termInput.value.trim());
+  if (!command) return;
+
+  if (!termWin || termWin.style.display === 'none') openTerminal();
+
+  if (termInput) { history.unshift(command); hIdx = -1; termInput.value = ''; }
+  if (termBtn) termBtn.disabled = true;
+
+  append('\n$ ' + command + '\n', 't-cmd');
+
+  try {
+    const resp = await authFetch(API, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({command})
+    });
+    if (!resp.ok) {
+      const e = await resp.json().catch(() => ({}));
+      append((e.detail || 'Ошибка сервера') + '\n', 't-err');
+    } else {
+      const d = await resp.json();
+      if (d.stdout) append(d.stdout, 't-out');
+      if (d.stderr) append(d.stderr, 't-err');
+      if (!d.stdout && !d.stderr) append('(нет вывода)\n', 't-info');
+    }
+  } catch(e) {
+    append('Ошибка подключения: ' + e.message + '\n', 't-err');
+  }
+
+  if (termBtn) termBtn.disabled = false;
+  if (termInput) termInput.focus();
+}
+
+function sendCmd(cmd) {
+  openTerminal();
+  setTimeout(() => runCmd(cmd), 80);
+}
+
+// ══════════════════════════════════════════════
+//  MONITOR
+// ══════════════════════════════════════════════
+let monWin = null;
+
+function openMonitor() {
+  if (monWin) { monWin.style.display = 'flex'; refreshMonitor(); return; }
+  monWin = createWindow('📊 Монитор системы', 420, 320, 310, 120);
+
+  const body = monWin.querySelector('.win-body');
+  const grid = document.createElement('div');
+  grid.className = 'monitor-grid';
+  grid.innerHTML = `
+    <div class="stat-card"><div class="stat-label">CPU</div><div class="stat-value" id="m-cpu">—</div><div class="stat-bar"><div class="stat-fill" id="mb-cpu" style="background:#5e6ef7;width:0%"></div></div></div>
+    <div class="stat-card"><div class="stat-label">RAM</div><div class="stat-value" id="m-ram">—</div><div class="stat-bar"><div class="stat-fill" id="mb-ram" style="background:#34d399;width:0%"></div></div></div>
+    <div class="stat-card"><div class="stat-label">Диск /</div><div class="stat-value" id="m-disk">—</div><div class="stat-bar"><div class="stat-fill" id="mb-disk" style="background:#fbbf24;width:0%"></div></div></div>
+    <div class="stat-card"><div class="stat-label">Uptime</div><div class="stat-value" id="m-up" style="font-size:13px;margin-top:4px">—</div></div>
+  `;
+  body.appendChild(grid);
+  refreshMonitor();
+  monWin._interval = setInterval(refreshMonitor, 5000);
+}
+
+async function refreshMonitor() {
+  try {
+    const cmd = `echo "CPU:$(top -bn1 | grep 'Cpu(s)' | awk '{print $2}' | cut -d. -f1)"; echo "MEM:$(free | awk '/Mem/{printf "%d:%d", $3*100/$2, $2/1024}')"; echo "DISK:$(df / | awk 'NR==2{print $5}')"; echo "UP:$(uptime -p)"`;
+    const r = await authFetch(API, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command:cmd})});
+    if (!r.ok) return;
+    const d = await r.json();
+    d.stdout.trim().split('\n').forEach(l => {
+      const sep = l.indexOf(':');
+      const k = l.slice(0, sep);
+      const v = l.slice(sep + 1);
+      if (k === 'CPU') {
+        const n = parseInt(v) || 0;
+        const el = document.getElementById('m-cpu'); const bar = document.getElementById('mb-cpu');
+        if (el) { el.textContent = n+'%'; el.style.color = n>80?'#f87171':n>50?'#fbbf24':'#e2e8f0'; }
+        if (bar) bar.style.width = n+'%';
+      }
+      if (k === 'MEM') {
+        const [pct] = v.split(':');
+        const el = document.getElementById('m-ram'); const bar = document.getElementById('mb-ram');
+        if (el) { el.textContent = pct+'%'; el.style.color = parseInt(pct)>80?'#f87171':'#e2e8f0'; }
+        if (bar) bar.style.width = pct+'%';
+      }
+      if (k === 'DISK') {
+        const pct = parseInt(v) || 0;
+        const el = document.getElementById('m-disk'); const bar = document.getElementById('mb-disk');
+        if (el) { el.textContent = v; el.style.color = pct>85?'#f87171':pct>65?'#fbbf24':'#e2e8f0'; }
+        if (bar) bar.style.width = pct+'%';
+      }
+      if (k === 'UP') {
+        const el = document.getElementById('m-up');
+        if (el) el.textContent = v.replace('up ','');
+      }
+    });
+  } catch(e) {}
+}
+
+// ══════════════════════════════════════════════
+//  WINDOW FACTORY
+// ══════════════════════════════════════════════
+let zTop = 100;
+
+function createWindow(title, w, h, x, y) {
+  const win = document.createElement('div');
+  win.className = 'window';
+  win.style.cssText = `width:${w}px;height:${h}px;left:${x}px;top:${y}px;z-index:${++zTop}`;
+
+  win.innerHTML = `
+    <div class="win-titlebar">
+      <div class="win-controls">
+        <button class="win-btn btn-close"></button>
+        <button class="win-btn btn-min"></button>
+        <button class="win-btn btn-max"></button>
+      </div>
+      <div class="win-title">${title}</div>
+    </div>
+    <div class="win-body"></div>
+    <div class="win-resize"></div>
+  `;
+
+  win.querySelector('.btn-close').onclick = () => {
+    win.style.animation = 'wopen 0.15s reverse';
+    setTimeout(() => {
+      win.remove();
+      if (win === termWin) { termWin = termOut = termInput = termBtn = null; }
+      if (win === monWin)  { clearInterval(win._interval); monWin = null; }
+    }, 140);
+  };
+  win.querySelector('.btn-min').onclick = () => { win.style.display = 'none'; };
+
+  let maxed = false, prevStyle = '';
+  win.querySelector('.btn-max').onclick = () => {
+    if (!maxed) {
+      prevStyle = `width:${win.style.width};height:${win.style.height};left:${win.style.left};top:${win.style.top}`;
+      const pw = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--panel-w'));
+      win.style.cssText += `;width:calc(100vw - ${pw}px);height:calc(100vh - 92px);left:${pw}px;top:36px;border-radius:0`;
+      maxed = true;
+    } else {
+      prevStyle.split(';').forEach(s => { const [k,v] = s.split(':'); if (k) win.style[k] = v; });
+      win.style.borderRadius = '16px';
+      maxed = false;
+    }
+  };
+
+  // Drag
+  const tb = win.querySelector('.win-titlebar');
+  let dragging = false, ox = 0, oy = 0;
+  tb.addEventListener('mousedown', e => {
+    if (e.target.classList.contains('win-btn')) return;
+    dragging = true; ox = e.clientX - win.offsetLeft; oy = e.clientY - win.offsetTop;
+    win.style.zIndex = ++zTop;
+  });
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    win.style.left = (e.clientX - ox) + 'px';
+    win.style.top  = Math.max(36, e.clientY - oy) + 'px';
+  });
+  document.addEventListener('mouseup', () => { dragging = false; });
+
+  // Resize
+  const rz = win.querySelector('.win-resize');
+  let resizing = false, rx = 0, ry = 0, rw = 0, rh = 0;
+  rz.addEventListener('mousedown', e => {
+    resizing = true; rx = e.clientX; ry = e.clientY;
+    rw = win.offsetWidth; rh = win.offsetHeight; e.stopPropagation();
+  });
+  document.addEventListener('mousemove', e => {
+    if (!resizing) return;
+    win.style.width  = Math.max(320, rw + e.clientX - rx) + 'px';
+    win.style.height = Math.max(200, rh + e.clientY - ry) + 'px';
+  });
+  document.addEventListener('mouseup', () => { resizing = false; });
+
+  win.addEventListener('mousedown', () => { win.style.zIndex = ++zTop; });
+  document.body.appendChild(win);
+  return win;
+}
+
+// ══════════════════════════════════════════════
+//  NOTIFICATIONS
+// ══════════════════════════════════════════════
+function notify(msg) {
+  const t = document.createElement('div');
+  t.className = 'notif-toast';
+  t.textContent = msg;
+  document.getElementById('notif').appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+// ══════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════
+loadServers();
+updateAPI();
+updateTopbar();
+renderServerList();
+setInterval(pingAll, 30000);
+
+// Показываем логин или рабочий стол — управляется DOMContentLoaded выше
+notify('🟢 ServerOS загружен');
+</script>
+</body>
+</html>
